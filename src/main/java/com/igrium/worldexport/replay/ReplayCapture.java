@@ -252,11 +252,14 @@ public class ReplayCapture {
             WorldMesh base;
             if (getSettings().isMergeBaseMeshes()) {
                 LOGGER.info("Merging base meshes...");
-                base = new WorldMesh(Objs.create(), Vec3.atLowerCornerOf(settings.getOffset()));
+                // Bake the export offset into the vertices rather than the mesh offset. Far from the world
+                // origin, absolute coordinates lose sub-block precision as floats and the mesh appears shifted.
+                base = new WorldMesh(Objs.create());
                 base.obj().setMtlFileNames(mtlLibs);
                 for (var entry : sections.entrySet()) {
                     if (entry.getValue().getNumFaces() == 0) continue;
-                    MeshUtils.merge(entry.getValue(), base.obj(), toVec3f(entry.getKey().origin()));
+                    MeshUtils.merge(entry.getValue(), base.obj(),
+                            toVec3f(entry.getKey().origin().offset(settings.getOffset())));
                 }
                 meshes.put("world", base);
             } else {
@@ -286,7 +289,7 @@ public class ReplayCapture {
                     // Blocks that aren't touched in chunks with deltas still get applied to base
                     // base != null when mergeBaseMeshes == true
                     if (base != null && !mesh.meta().isTickBounded()) {
-                        MeshUtils.merge(mesh.obj(), base.obj(), toVec3f(entry.getKey().origin()));
+                        MeshUtils.merge(mesh.obj(), base.obj(), toVec3f(origin));
                     } else {
                         mesh.obj().setMtlFileNames(mtlLibs);
                         mesh.meta().setOffset(offset);
